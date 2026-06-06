@@ -2,10 +2,17 @@
 
 Technical blueprint for **HBnB Evolution**, a simplified AirBnB-like app.
 
+## 📄 Main deliverable
+
+**[HBnB_Technical_Documentation.md](HBnB_Technical_Documentation.md)** — the
+complete compiled technical document (all diagrams + explanatory notes in one
+place). Start here.
+
 ## Contents
 
 | # | Deliverable | File |
 |---|-------------|------|
+| — | **Compiled technical document** | [HBnB_Technical_Documentation.md](HBnB_Technical_Documentation.md) |
 | 0 | High-Level Package Diagram | [diagrams/01_package_diagram.md](diagrams/01_package_diagram.md) |
 | 1 | Detailed Class Diagram (Business Logic) | [diagrams/02_class_diagram.md](diagrams/02_class_diagram.md) |
 | 2 | Sequence Diagrams (API calls) | [diagrams/03_sequence_diagrams.md](diagrams/03_sequence_diagrams.md) |

@@ -8,4 +8,5 @@ A simplified AirBnB-like application, built in parts.
   in-memory persistence).
 - **[part3/](part3/)** — JWT authentication, role-based access control, and
   SQLAlchemy/SQLite persistence.
-- *part4* — simple web client (coming later).
+- **[part4/](part4/)** — Simple web client (HTML5, CSS3, ES6) against the
+  Part 3 API.

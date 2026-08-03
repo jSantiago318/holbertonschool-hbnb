@@ -1,10 +1,9 @@
-# HBnB — database schema
+# Database diagram
 
-Entity-relationship diagram of the schema created by
-[`sql/schema.sql`](../sql/schema.sql) and mapped by the SQLAlchemy models in
-[`app/models/`](../app/models/). GitHub renders the Mermaid block below
-directly; it can also be pasted into the
-[Mermaid Live Editor](https://mermaid.live) to export a PNG or SVG.
+The tables made by [`sql/schema.sql`](../sql/schema.sql), which match the
+models in [`app/models/`](../app/models/). GitHub draws the diagram below on
+its own. You can also paste it into the
+[Mermaid live editor](https://mermaid.live) to save it as an image.
 
 ```mermaid
 erDiagram
@@ -60,37 +59,36 @@ erDiagram
     AMENITY ||--o{ PLACE_AMENITY : "is offered at"
 ```
 
-## Reading the relationships
+## How the tables link up
 
-| Relationship | Cardinality | How it is carried |
-|--------------|-------------|-------------------|
-| User → Place | one-to-many | `places.owner_id` references `users.id` |
-| User → Review | one-to-many | `reviews.user_id` references `users.id` |
-| Place → Review | one-to-many | `reviews.place_id` references `places.id` |
-| Place ↔ Amenity | many-to-many | `place_amenity` join table, composite PK |
+| Link | Type | How it works |
+| ---- | ---- | ------------ |
+| User to Place | one to many | `places.owner_id` points at `users.id` |
+| User to Review | one to many | `reviews.user_id` points at `users.id` |
+| Place to Review | one to many | `reviews.place_id` points at `places.id` |
+| Place to Amenity | many to many | the `place_amenity` table joins them |
 
-`||--o{` reads as "exactly one on the left, zero or more on the right": one
-user owns any number of places, and every place has exactly one owner.
+`||--o{` means one on the left, none or many on the right. One user can own
+any number of places, and every place has exactly one owner.
 
-The many-to-many between `PLACE` and `AMENITY` cannot be expressed with a
-single foreign key, so it is split into two one-to-many relationships through
-`PLACE_AMENITY`. Its composite primary key `(place_id, amenity_id)` is what
-stops the same amenity being attached to the same place twice.
+A place can have many amenities and an amenity can be on many places. You
+cannot do that with a single column, so it is split into two one to many links
+through the `place_amenity` table. That table's key is both columns together,
+which stops the same amenity being added to the same place twice.
 
-## Constraints not visible in the shape
+## Rules the shapes do not show
 
-- `users.email` and `amenities.name` are `UNIQUE`.
-- `reviews` carries `UNIQUE (user_id, place_id)` — a user may review a given
-  place only once. The API checks this first so the client gets a readable
-  error, but the constraint is what actually guarantees it.
-- `reviews.rating` carries `CHECK (rating BETWEEN 1 AND 5)`.
-- Every foreign key is `ON DELETE CASCADE`: deleting a user removes the places
-  and reviews that would otherwise be orphaned.
+- `users.email` and `amenities.name` have to be unique.
+- `reviews` has a unique rule on `user_id` and `place_id` together, so one
+  person can only review a place once.
+- `reviews.rating` has to be between 1 and 5.
+- Every foreign key deletes on cascade. Deleting a user removes their places
+  and reviews rather than leaving them pointing at nothing.
 
-## Extending the model
+## Adding a booking table later
 
-A booking system is the natural next entity, and it fits without disturbing
-anything above — a `RESERVATION` joins a guest to a place over a date range:
+A booking would fit without changing anything above. It joins a guest to a
+place over some dates:
 
 ```mermaid
 erDiagram
@@ -114,9 +112,7 @@ erDiagram
     PLACE ||--o{ RESERVATION : "is booked as"
 ```
 
-It is the same shape as `REVIEW`: two foreign keys turning what looks like a
-many-to-many between users and places into two one-to-many relationships, with
-the extra columns the association itself needs. Unlike `REVIEW` it carries no
-unique constraint on `(user_id, place_id)` — the same guest may book the same
-place many times, just not for overlapping dates, which is a rule for the
-application rather than the schema.
+It is the same shape as `REVIEW`. Two foreign keys, plus the extra columns the
+booking itself needs. Unlike a review it has no unique rule on the pair, since
+the same guest can book the same place more than once. Stopping overlapping
+dates would be a job for the application, not the schema.

@@ -1,15 +1,14 @@
-# HBnB Part 3 — Testing report
+# Part 3 testing
 
-Three suites, checking different things:
+Three sets of tests.
 
-| Suite | Command | Checks |
-| ----- | ------- | ------ |
-| `unittest` (154 tests) | `python -m unittest discover -s tests -t .` | Models, password hashing, relationships and every endpoint through Flask's test client. |
-| cURL (68 checks) | `./tests/api_curl_tests.sh` (server running, admin seeded) | The same endpoints black-box over real HTTP, including every refusal. |
-| Raw SQL | `sqlite3 hbnb.db < sql/crud_checks.sql` | The hand-written schema: CRUD plus the three constraints that must reject. |
+| Set | Command | What it covers |
+| --- | ------- | -------------- |
+| unittest, 154 tests | `python -m unittest discover -s tests -t .` | Models, password hashing, table links, and every endpoint. |
+| curl, 68 checks | `./tests/api_curl_tests.sh` (server running, admin added) | The same endpoints over real HTTP, including every refusal. |
+| SQL | `sqlite3 hbnb.db < sql/crud_checks.sql` | The hand written schema and its constraints. |
 
-All three pass. PEP 8 is clean
-(`python -m pycodestyle app/ tests/ run.py config.py`).
+All three pass. `python -m pycodestyle app/ tests/ run.py config.py` is clean.
 
 ```text
 $ python -m unittest discover -s tests -t .
@@ -20,132 +19,115 @@ $ ./tests/api_curl_tests.sh
 passed: 68   failed: 0
 ```
 
-## Where each rule is enforced
+## Where each rule lives
 
-Validation still lives in the **model layer**, now in SQLAlchemy `@validates`
-hooks rather than property setters. They fire on the same assignments, so a
-rule is enforced identically whether a value arrives through a constructor
-(`POST`) or through `BaseModel.update()` (`PUT`). Authorisation is the
-API layer's job, because only it knows who is calling.
+| Rule | Where it is enforced |
+| ---- | -------------------- |
+| Names, email, title, price, coordinates, rating | `@validates` hooks on the models |
+| Email unique, amenity name unique, one review per person per place | Database constraints, with a friendlier check first in the API |
+| Password stored hashed, never sent back | `User.hash_password` and the protected field list |
+| Who is allowed to do what | `@jwt_required()` and `app/api/v1/security.py` |
 
-| Rule | Enforced in |
-| ---- | ----------- |
-| Names, email format, title, price, coordinates, rating, amenity name | `@validates` hooks on the models |
-| Email unique, amenity name unique, one review per user per place | Database constraints, with a friendlier check first in the API |
-| Password is stored hashed, never returned | `User.hash_password` plus the `_PROTECTED` list |
-| Who may create, edit or delete what | `@jwt_required()` and `app/api/v1/security.py` |
+Validation moved from property setters to `@validates` hooks. They fire on the
+same assignments, so creating and updating still share one set of rules.
 
-## Security properties covered
+## Password and login tests
 
-**Passwords never round-trip.** `test_the_password_is_stored_hashed` logs in
-successfully to prove the digest verifies, then asserts no user representation
-returned by the API carries a `password` key.
+The password is never sent back. One test logs in successfully to prove the
+stored hash works, then checks no response from the API contains a password.
 
-**A plaintext password cannot reach the column.**
-`test_update_cannot_write_a_plaintext_password` calls
-`user.update({'password': 'plaintext!'})` and asserts the digest is unchanged
-and the plaintext does *not* verify — `password` is in the model's protected
-list, so the only way in is `hash_password()`.
+A plain password cannot get into the database. `user.update({'password': ...})`
+leaves the hash untouched, because `password` is in the model's protected list.
+The only way in is `hash_password()`.
 
-**Salting works.** Two users given the same password get different digests
-(`test_two_users_with_the_same_password_get_different_hashes`).
+Two people with the same password get different hashes, because bcrypt salts
+each one.
 
-**Passwords are not stripped.** A password of `'  spaced  '` verifies with the
-spaces and fails without them — leading and trailing whitespace are
-legitimate password characters, so `hash_password` deliberately skips the
-`validate_string` helper the other fields use.
+Passwords keep their spaces. A password of `"  spaced  "` works with the
+spaces and fails without them. Other fields get trimmed, passwords do not.
 
-**Login does not leak which accounts exist.**
-`test_unknown_email_and_wrong_password_are_indistinguishable` asserts a wrong
-password and an unknown email produce byte-identical responses.
+Login does not leak who has an account. A wrong password and an unknown email
+give exactly the same reply, so you cannot use the login page to find out who
+is registered.
 
-**Identity comes from the token, not the payload.** A client that posts
-`owner_id` when creating a place, or `user_id` when creating a review, is
-ignored — the caller is recorded instead. Covered by
-`test_the_owner_is_taken_from_the_token_not_the_payload` and
-`test_the_author_is_taken_from_the_token_not_the_payload`.
+## Permission tests
 
-**Ownership cannot be transferred sideways.** `PUT /places/<id>` drops
-`owner_id`, and `PUT /reviews/<id>` drops `user_id` and `place_id`, so no
-edit can move a record to someone else. An administrator moderating a place
-does not become its owner (`test_moderating_a_place_does_not_steal_it`).
+Who you are comes from the token, not from what you send. If you post an
+`owner_id` when creating a place, or a `user_id` when writing a review, it is
+ignored and you are recorded instead.
 
-**The signing key is long enough.** PyJWT warns when an HMAC-SHA256 key is
-under 32 bytes; the original `'default_secret_key'` placeholder was 18 and
-raised `InsecureKeyLengthWarning` on every token. The fallback is now 64
-characters, and the README says plainly that it is a published placeholder
-that a real deployment must override.
+Things cannot be handed to someone else. Editing a place drops `owner_id` from
+the request, and editing a review drops `user_id` and `place_id`. An admin who
+edits someone's place does not become its owner.
 
-## Authorisation matrix, as tested
+The table below is a summary of what the tests check.
 
-Each cell below is an assertion in the suite.
-
-| Actor | Create user | Create amenity | Edit others' place | Edit others' review | Edit own email |
-| ----- | ----------- | -------------- | ------------------ | ------------------- | -------------- |
-| Anonymous | 401 | 401 | 401 | 401 | 401 |
-| Signed in | 403 | 403 | 403 | 403 | 400 |
+| Who | Add a user | Add an amenity | Edit someone else's place | Edit someone else's review | Change own email |
+| --- | ---------- | -------------- | ------------------------- | -------------------------- | ---------------- |
+| Not logged in | 401 | 401 | 401 | 401 | 401 |
+| Logged in | 403 | 403 | 403 | 403 | 400 |
 | Admin | 201 | 201 | 200 | 200 | 200 |
 
-The two review-specific rules:
+The two review rules:
 
-| Attempt | Response |
-| ------- | -------- |
-| Review a place you own | `400 You cannot review your own place` |
-| Review the same place twice | `400 You have already reviewed this place` |
-| Two different users review one place | `201` |
-| Re-review after deleting your own review | `201` |
+| Attempt | Reply |
+| ------- | ----- |
+| Review a place you own | 400, "You cannot review your own place" |
+| Review the same place twice | 400, "You have already reviewed this place" |
+| Two people review one place | 201 |
+| Review again after deleting your own review | 201 |
 
-That last one matters: the "already reviewed" check is against live rows, not
-a historical flag, so deleting a review genuinely frees the slot
-(`test_deleting_a_review_frees_the_one_review_rule`).
+That last one matters. The check looks at reviews that actually exist, not at
+some flag, so deleting yours really does free the slot.
 
-## Database-level checks
+## Database tests
 
-Some rules are asserted twice — once through the API and once against the
-constraint itself, because an API check that is not backed by a constraint is
-only a convention.
+Some rules are checked twice, once through the API and once against the
+constraint itself. An API check with no constraint behind it is only a habit.
 
-- `test_name_is_unique_in_the_database` inserts two amenities with the same
-  name straight through the session and asserts the commit raises.
-- `test_a_user_can_review_a_place_only_once` does the same for the composite
-  `UNIQUE (user_id, place_id)`.
-- `test_foreign_keys_are_written_on_commit` asserts `review.user_id` and
-  `review.place_id` are populated from the relationship after a flush — the
-  ORM relationship and the foreign key agree.
+- Two amenities with the same name, added straight to the session, make the
+  commit fail.
+- The same for a second review of the same place by the same person.
+- After saving, `review.user_id` and `review.place_id` match the objects they
+  were linked to, so the relationship and the foreign key agree.
 
-`sql/crud_checks.sql` covers the same ground against the hand-written schema,
-where the last three statements are *expected* to fail:
+`sql/crud_checks.sql` does the same against the hand written schema. Its last
+three statements are supposed to fail:
 
 ```text
 --- CONSTRAINT: a duplicate email must be rejected ---
-Runtime error near line 74: UNIQUE constraint failed: users.email (19)
+Runtime error: UNIQUE constraint failed: users.email
 --- CONSTRAINT: a second review of the same place by the same user ---
-Runtime error near line 82: UNIQUE constraint failed: reviews.user_id, reviews.place_id (19)
+Runtime error: UNIQUE constraint failed: reviews.user_id, reviews.place_id
 --- CONSTRAINT: a rating outside 1..5 must be rejected ---
-Runtime error near line 91: CHECK constraint failed: rating BETWEEN 1 AND 5 (19)
+Runtime error: CHECK constraint failed: rating BETWEEN 1 AND 5
 ```
 
-## Issues found and fixed while testing
+Seeing those three errors is the pass.
 
-- **`InsecureKeyLengthWarning` on every token.** The placeholder `SECRET_KEY`
-  was 18 bytes, under the 32-byte floor for HMAC-SHA256. Lengthened, and
-  documented as a placeholder rather than a secret.
-- **Test fixtures collided on the unique email.** Several model tests built
-  more than one user with the default address; the first session flush hit
-  `UNIQUE constraint failed: users.email`. The fixture now numbers the
-  addresses — a good failure, since it was the constraint doing its job.
-- **One assertion tested the fixture, not the code.** `make_user` returns the
-  plaintext password so the caller can log in afterwards, so asserting
-  `'password' not in user` was checking the helper. Rewritten to assert
-  against the API's own response instead.
-- **Two lines over 79 characters**, caught by `pycodestyle` and reflowed.
+## Problems found while testing
 
-## Known limitations
+The secret key was too short. PyJWT warned on every token, because the
+placeholder key was 18 bytes and HMAC-SHA256 wants at least 32. It is longer
+now, and the README says plainly that it is a placeholder.
 
-`GET /api/v1/users/` is public and lists every user's email. The task brief
-does not place it behind a token, so it is left as specified — but on a real
-deployment it is an address-harvesting endpoint and would want restricting.
+Test fixtures kept hitting the unique email rule. Several model tests built
+more than one user with the same default address, and the first save failed.
+The fixture numbers the addresses now. That was the constraint doing its job.
 
-`db.create_all()` runs on start-up, which is convenient for SQLite in
-development but is not a migration story. A production deployment would use
-Alembic; the hand-written `sql/schema.sql` is the authority in the meantime.
+One test was checking the wrong thing. The `make_user` helper hands back the
+plain password so the test can log in afterwards, so checking that the result
+had no password was really checking the helper. It now checks the API's own
+reply instead.
+
+Two lines were over 79 characters. pycodestyle caught them.
+
+## Known limits
+
+`GET /api/v1/users/` is open to anyone and lists everybody's email. The task
+does not ask for it to be locked down, so it is left as written, but on a real
+site it would be an easy way to harvest addresses.
+
+`db.create_all()` runs at startup. That is handy for SQLite in development but
+it is not a proper migration setup. A real deployment would use something like
+Alembic. For now `sql/schema.sql` is the reference.

@@ -1,53 +1,47 @@
-# HBnB Part 2 — Quick start
+# HBnB Part 2
 
-A JSON API (Flask + flask-restx) over an in-memory repository. No web pages —
-everything is JSON.
+A REST API built with Flask. It handles users, places, reviews and amenities.
 
-## 1. Start the app
+Data is kept in memory, so everything is lost when you stop the server.
+Part 3 replaces that with a database.
+
+## Run it
 
 ```bash
 cd part2
-source venv/bin/activate     # the prompt gains a (venv) prefix
+source venv/bin/activate
 python run.py
 ```
 
-Open <http://127.0.0.1:5000/api/v1/> — that is the Swagger UI, where every
-endpoint can be tried in the browser.
+Go to <http://127.0.0.1:5000/api/v1/>. That is the Swagger page, where you can
+try every endpoint in the browser.
 
-`http://127.0.0.1:5000/` on its own shows **404 Not Found**. That is expected:
-nothing is mounted at the root, the API lives under `/api/v1/`.
+The plain address <http://127.0.0.1:5000/> shows a 404. That is normal. There
+is nothing at the root, everything lives under `/api/v1/`.
 
-## 2. Test it — in a *second* terminal
+## Test it
 
-Leave the server running in the first terminal and open a new one:
+Open a second terminal and leave the server running in the first one.
 
 ```bash
 cd part2
 source venv/bin/activate
 
-./tests/api_curl_tests.sh                    # 55 checks over real HTTP
-python -m unittest discover -s tests -t .    # 105 unit + endpoint tests
+./tests/api_curl_tests.sh                    # 55 checks with curl
+python -m unittest discover -s tests -t .    # 105 tests
 ```
 
-Or send a single request by hand:
+Or send one request yourself:
 
 ```bash
 curl -X POST http://127.0.0.1:5000/api/v1/users/ \
   -H "Content-Type: application/json" \
-  -d '{"first_name": "John", "last_name": "Doe", "email": "john.doe@example.com"}'
-
-curl http://127.0.0.1:5000/api/v1/users/
+  -d '{"first_name": "John", "last_name": "Doe", "email": "john@example.com"}'
 ```
 
-## 3. Quit
+## Stop it
 
-In the server terminal press **Ctrl+C**, then:
-
-```bash
-deactivate
-```
-
-Storage is in-memory, so everything created is gone once the server stops.
+Press Ctrl+C in the server terminal, then run `deactivate`.
 
 ## Endpoints
 
@@ -63,23 +57,28 @@ Storage is in-memory, so everything created is gone once the server stops.
 | POST, GET | `/api/v1/reviews/` |
 | GET, PUT, DELETE | `/api/v1/reviews/<review_id>` |
 
-`DELETE` exists only for reviews.
+Only reviews can be deleted.
 
-## Layout
+## Folders
 
 ```text
-app/api/v1/       endpoints, one module per resource
-app/models/       User, Place, Review, Amenity (validation + relationships)
-app/services/     HBnBFacade — the only door between the layers
-app/persistence/  InMemoryRepository (SQLAlchemy in Part 3)
-tests/            unittest suite + api_curl_tests.sh
+app/api/v1/       the endpoints, one file per resource
+app/models/       User, Place, Review, Amenity
+app/services/     the facade, the only link between the layers
+app/persistence/  where objects are stored
+tests/            the tests
 ```
 
-See [TESTING.md](TESTING.md) for the testing report.
+The API never touches the models or storage directly. It goes through the
+facade. That way part 3 could swap memory for a database without changing the
+endpoints.
 
-## If the venv is missing
+Validation lives in the models, in property setters. So creating and updating
+an object both get checked by the same code.
 
-On a fresh clone (`venv/` is not committed):
+See [TESTING.md](TESTING.md) for test results.
+
+## No venv?
 
 ```bash
 cd part2

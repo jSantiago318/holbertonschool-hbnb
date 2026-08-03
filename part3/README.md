@@ -1,154 +1,143 @@
-# HBnB Part 3 — Quick start
+# HBnB Part 3
 
-The Part 2 API, now with **JWT authentication**, **role-based access control**
-and a **SQLAlchemy/SQLite database** instead of in-memory storage.
+The part 2 API, plus logins, user roles and a real database.
 
-## 1. Start the app
+Passwords are hashed. Logging in gives you a token, and you send that token
+with any request that changes something. Data goes in SQLite instead of
+memory, so it survives a restart.
+
+## Run it
 
 ```bash
 cd part3
-source venv/bin/activate     # the prompt gains a (venv) prefix
+source venv/bin/activate
 python run.py
 ```
 
-Open <http://127.0.0.1:5000/api/v1/> for the Swagger UI. The tables are created
-on first start, in `instance/development.db`.
+Go to <http://127.0.0.1:5000/api/v1/> for the Swagger page. The database file
+is made on first start, at `instance/development.db`.
 
-## 2. Seed the first administrator — once
+## Add the first admin
 
-Registering a user needs an administrator token, and a token needs an
-administrator, so the first one is inserted directly:
+You need an admin account to create users, but you need an account to log in.
+So the first admin goes straight into the database:
 
 ```bash
 sqlite3 instance/development.db < sql/seed.sql
 ```
 
-That creates `admin@hbnb.io` / `admin1234` plus three starter amenities.
+That gives you `admin@hbnb.io` with the password `admin1234`, plus three
+amenities. You only do this once.
 
-## 3. Log in and use the token
+## Log in
 
 ```bash
-# Get a token
 curl -X POST http://127.0.0.1:5000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email": "admin@hbnb.io", "password": "admin1234"}'
-
-# Use it
-TOKEN=<paste the access_token>
-curl http://127.0.0.1:5000/api/v1/protected -H "Authorization: Bearer $TOKEN"
 ```
 
-In the Swagger UI, click **Authorize** and enter `Bearer <token>`.
+Copy the `access_token` from the reply and send it with the next request:
 
-## 4. Test it — in a *second* terminal
+```bash
+curl http://127.0.0.1:5000/api/v1/protected \
+  -H "Authorization: Bearer YOUR_TOKEN_HERE"
+```
 
-Leave the server running and open a new terminal:
+On the Swagger page, click **Authorize** and paste `Bearer YOUR_TOKEN_HERE`.
+
+## Test it
+
+Second terminal, server still running in the first:
 
 ```bash
 cd part3
 source venv/bin/activate
 
-python -m unittest discover -s tests -t .   # 154 unit + endpoint tests
-./tests/api_curl_tests.sh                   # 68 checks over real HTTP
+python -m unittest discover -s tests -t .   # 154 tests
+./tests/api_curl_tests.sh                   # 68 checks with curl
 ```
 
-## 5. Quit
+## Stop it
 
-**Ctrl+C** in the server terminal, then `deactivate`.
-
-Unlike Part 2, the data survives: it is in `instance/development.db`. Delete
-that file to start over (then re-seed).
+Ctrl+C in the server terminal, then `deactivate`. To start fresh, delete
+`instance/development.db` and add the admin again.
 
 ## Who can do what
 
-| Action | Anonymous | Signed in | Owner / author | Admin |
-|--------|-----------|-----------|----------------|-------|
-| `GET` places, amenities, users, reviews | ✅ | ✅ | ✅ | ✅ |
-| `POST /auth/login` | ✅ | ✅ | ✅ | ✅ |
-| Create a place | ❌ | ✅ | — | ✅ |
-| Edit a place | ❌ | ❌ | ✅ | ✅ |
-| Create a review | ❌ | ✅ | — | ✅ |
-| Edit / delete a review | ❌ | ❌ | ✅ | ✅ |
-| Edit own name | ❌ | ✅ | ✅ | ✅ |
-| Edit own email or password | ❌ | ❌ | ❌ | ✅ |
-| Create a user | ❌ | ❌ | — | ✅ |
-| Create / edit an amenity | ❌ | ❌ | — | ✅ |
+| Action | Logged out | Logged in | Owner or author | Admin |
+| ------ | ---------- | --------- | --------------- | ----- |
+| Look at anything | yes | yes | yes | yes |
+| Add a place or a review | no | yes | - | yes |
+| Edit a place | no | no | yes | yes |
+| Edit or delete a review | no | no | yes | yes |
+| Change your own name | no | yes | yes | yes |
+| Change your own email or password | no | no | no | yes |
+| Add a user | no | no | - | yes |
+| Add or edit an amenity | no | no | - | yes |
 
-Two extra rules on reviews: you cannot review a place you own, and you cannot
-review the same place twice.
+You cannot review your own place, and you cannot review the same place twice.
 
 ## Endpoints
 
-| Method | Endpoint | Auth |
-| ------ | -------- | ---- |
-| POST | `/api/v1/auth/login` | public |
+| Method | Endpoint | Who |
+| ------ | -------- | --- |
+| POST | `/api/v1/auth/login` | anyone |
 | GET | `/api/v1/protected` | token |
 | POST | `/api/v1/users/` | admin |
-| GET | `/api/v1/users/`, `/api/v1/users/<id>` | public |
-| PUT | `/api/v1/users/<id>` | self or admin |
+| GET | `/api/v1/users/`, `/api/v1/users/<id>` | anyone |
+| PUT | `/api/v1/users/<id>` | yourself, or admin |
 | POST, PUT | `/api/v1/amenities/`, `/api/v1/amenities/<id>` | admin |
-| GET | `/api/v1/amenities/`, `/api/v1/amenities/<id>` | public |
+| GET | `/api/v1/amenities/`, `/api/v1/amenities/<id>` | anyone |
 | POST | `/api/v1/places/` | token |
-| GET | `/api/v1/places/`, `/api/v1/places/<id>` | public |
-| PUT | `/api/v1/places/<id>` | owner or admin |
-| GET | `/api/v1/places/<id>/reviews` | public |
+| GET | `/api/v1/places/`, `/api/v1/places/<id>` | anyone |
+| PUT | `/api/v1/places/<id>` | owner, or admin |
+| GET | `/api/v1/places/<id>/reviews` | anyone |
 | POST | `/api/v1/reviews/` | token |
-| GET | `/api/v1/reviews/`, `/api/v1/reviews/<id>` | public |
-| PUT, DELETE | `/api/v1/reviews/<id>` | author or admin |
+| GET | `/api/v1/reviews/`, `/api/v1/reviews/<id>` | anyone |
+| PUT, DELETE | `/api/v1/reviews/<id>` | author, or admin |
 
-## What changed from Part 2
-
-**Passwords.** `User.password` holds a bcrypt digest. `hash_password()` is the
-only way to set it, and `password` is in the model's protected list, so a
-plaintext value cannot reach the column through `update()`. It is never
-returned by any endpoint.
-
-**Tokens.** `POST /auth/login` returns a JWT carrying the user id as its
-identity and `is_admin` as an extra claim, so authorisation checks need no
-database round trip. Signing uses `SECRET_KEY` — **set it in the environment
-for anything real**; the fallback in `config.py` is a published placeholder.
-
-**Storage.** `SQLAlchemyRepository` replaces `InMemoryRepository` behind the
-same `Repository` interface, which is why the switch touched only the facade's
-imports. `UserRepository` adds `get_user_by_email` on top.
-
-**Validation moved, but did not change.** Property setters became SQLAlchemy
-`@validates` hooks, which fire on the same assignments — so a `PUT` is still
-checked by exactly the same code as a `POST`.
-
-## Layout
+## Folders
 
 ```text
-app/api/v1/       endpoints, one module per resource, plus auth.py and
-                  security.py (the shared is_admin / ownership helpers)
-app/models/       SQLAlchemy models: User, Place, Review, Amenity
-app/services/     HBnBFacade, and repositories/user_repository.py
-app/persistence/  Repository interface, InMemory and SQLAlchemy versions
-sql/              schema.sql, seed.sql, crud_checks.sql — the schema in raw SQL
-docs/             er_diagram.md — the Mermaid ER diagram
-tests/            unittest suite + api_curl_tests.sh
+app/api/v1/       the endpoints, plus auth.py and security.py
+app/models/       User, Place, Review, Amenity as database tables
+app/services/     the facade and the user repository
+app/persistence/  the storage interface and its two versions
+sql/              the schema and starting data as plain SQL
+docs/             the database diagram
+tests/            the tests
 ```
 
-- [docs/er_diagram.md](docs/er_diagram.md) — entity-relationship diagram.
-- [TESTING.md](TESTING.md) — testing report.
+Storage moved from memory to SQLite, but both use the same `Repository`
+interface, so only the facade's imports changed. Validation moved from
+property setters to SQLAlchemy `@validates` hooks, which run on the same
+assignments, so creating and updating still share one set of rules.
 
-## Raw SQL
+- [docs/er_diagram.md](docs/er_diagram.md) shows the tables and how they link.
+- [TESTING.md](TESTING.md) has the test results.
 
-The schema is also maintained by hand, independently of the ORM:
+## The SQL files
+
+The schema is also written out by hand, separate from the code:
 
 ```bash
-sqlite3 hbnb.db < sql/schema.sql      # tables, keys, constraints
-sqlite3 hbnb.db < sql/seed.sql        # admin + starter amenities
-sqlite3 hbnb.db < sql/crud_checks.sql # CRUD and constraint checks
+sqlite3 hbnb.db < sql/schema.sql       # make the tables
+sqlite3 hbnb.db < sql/seed.sql         # admin user and amenities
+sqlite3 hbnb.db < sql/crud_checks.sql  # try some queries
 ```
 
-`crud_checks.sql` deliberately ends with three statements that must fail — a
-duplicate email, a second review of the same place by the same user, and a
-rating of 6. Seeing those three errors is the pass condition.
+The last file ends with three statements meant to fail: a repeated email, a
+second review of the same place by the same person, and a rating of 6. Seeing
+those three errors means the constraints work.
 
-## If the venv is missing
+## Warning about the secret key
 
-On a fresh clone (`venv/` is not committed):
+`config.py` has a fallback `SECRET_KEY` for development. It is in the repo, so
+anyone can read it and fake a token. Set a real one in the environment before
+deploying anything.
+
+## No venv?
 
 ```bash
 cd part3

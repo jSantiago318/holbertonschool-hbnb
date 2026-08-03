@@ -8,6 +8,7 @@ comment there.
 
 from flask import Flask
 from flask_bcrypt import Bcrypt
+from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_restx import Api
 from flask_sqlalchemy import SQLAlchemy
@@ -15,6 +16,7 @@ from flask_sqlalchemy import SQLAlchemy
 db = SQLAlchemy()
 bcrypt = Bcrypt()
 jwt = JWTManager()
+cors = CORS()
 
 
 def create_app(config_class="config.DevelopmentConfig"):
@@ -33,6 +35,14 @@ def create_app(config_class="config.DevelopmentConfig"):
     db.init_app(app)
     bcrypt.init_app(app)
     jwt.init_app(app)
+
+    # The Part 4 web client is served from a different origin, so the browser
+    # refuses to read our responses unless we say which origins may. Scoped to
+    # /api/* and to a configured list rather than opened to everyone.
+    cors.init_app(
+        app,
+        resources={r'/api/*': {'origins': app.config['CORS_ORIGINS']}}
+    )
 
     # Imported here rather than at module level: the API modules import the
     # facade, which imports the models, which import ``db`` and ``bcrypt``

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HBnB — Login</title>
+    <link rel="icon" type="image/png" href="images/icon.png">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="login">
+    <header>
+        <a class="brand" href="index.html">
+            <img class="logo" src="images/logo.png" alt="HBnB home">
+        </a>
+        <nav>
+            <a href="index.html">Places</a>
+            <a class="login-button" href="login.html" id="login-link">Login</a>
+            <button class="login-button" id="logout-button" type="button"
+                    hidden>Log out</button>
+        </nav>
+    </header>
+
+    <main class="centred">
+        <form class="form card" id="login-form">
+            <h1>Login</h1>
+
+            <label for="email">Email:</label>
+            <input type="email" id="email" name="email"
+                   autocomplete="username" required>
+
+            <label for="password">Password:</label>
+            <input type="password" id="password" name="password"
+                   autocomplete="current-password" required>
+
+            <button type="submit">Login</button>
+
+            <p class="message" id="login-message" role="alert"></p>
+        </form>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 HBnB Evolution. All rights reserved.</p>
+    </footer>
+
+    <script src="scripts.js"></script>
+</body>
+</html>

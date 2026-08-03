@@ -20,6 +20,14 @@ class Config:
     DEBUG = False
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    #: Origins the browser may read API responses from. The Part 4 client is
+    #: served separately, so its origin has to be named here. Comma-separated
+    #: in the environment; '*' disables the restriction entirely.
+    CORS_ORIGINS = os.getenv(
+        'CORS_ORIGINS',
+        'http://127.0.0.1:8000,http://localhost:8000'
+    ).split(',')
+
 
 class DevelopmentConfig(Config):
     """Local development: SQLite in a file, debug server."""

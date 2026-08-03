@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HBnB — Places to stay</title>
+    <link rel="icon" type="image/png" href="images/icon.png">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="index">
+    <header>
+        <a class="brand" href="index.html">
+            <img class="logo" src="images/logo.png" alt="HBnB home">
+        </a>
+        <nav>
+            <a href="index.html">Places</a>
+            <a class="login-button" href="login.html" id="login-link">Login</a>
+            <button class="login-button" id="logout-button" type="button"
+                    hidden>Log out</button>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <h1>Find somewhere to stay</h1>
+            <p>Browse every place on HBnB. Sign in to write a review.</p>
+        </section>
+
+        <section id="filter">
+            <h2 class="visually-hidden">Filter</h2>
+            <label for="price-filter">Max price per night:</label>
+            <select id="price-filter">
+                <!-- Options are populated by scripts.js -->
+            </select>
+        </section>
+
+        <section aria-labelledby="places-heading">
+            <h2 class="visually-hidden" id="places-heading">Places</h2>
+            <p class="message" id="places-message" role="status"></p>
+            <div id="places-list">
+                <!-- Place cards are populated by scripts.js -->
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 HBnB Evolution. All rights reserved.</p>
+    </footer>
+
+    <script src="scripts.js"></script>
+</body>
+</html>

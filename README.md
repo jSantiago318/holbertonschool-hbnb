@@ -6,4 +6,6 @@ A simplified AirBnB-like application, built in parts.
   sequence diagrams).
 - **[part2/](part2/)** — Business logic and API endpoints (Flask + flask-restx,
   in-memory persistence).
-- *part3* — implementation (coming later).
+- **[part3/](part3/)** — JWT authentication, role-based access control, and
+  SQLAlchemy/SQLite persistence.
+- *part4* — simple web client (coming later).

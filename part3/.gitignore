@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# SQLite databases created at runtime — the schema lives in sql/, not here.
+instance/
+*.db
